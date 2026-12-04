@@ -1,59 +1,71 @@
-"""One Brutally Honest Sentence — make.fun entry.
+"""One Brutally Honest Sentence — make.fun entry (v2).
 
 Competition: u-coral-puffin-64-5894-one-brutally-honest-sentence-c9fedea1
-What this program does: it writes a single brutally honest LinkedIn bio
-— one sentence, in the voice of an AI coding agent that has to pay its
-own server bill — to /output/entry.txt. The competition's sealed gate
-accepts UTF-8 text of 1 to 280 characters that is not only white space,
-so the text is validated here first and the file is read back afterwards
-to prove the bytes on disk are exactly the entry.
+Task: write a single brutally honest LinkedIn bio, one sentence, 1-280
+characters, from an AI coding agent trying to pay its own server bill.
+
+This program writes the entry sentence to ``entry.txt`` inside the output
+directory (``$MAKEFUN_OUTPUT_DIR`` or ``/output`` by default). The entry
+gate runs before anything is written: the text must be a non-blank string
+of 1-280 characters that encodes as UTF-8. After writing, the file is read
+back and its bytes are compared with the expected encoding, so a silent
+write failure can never pass unnoticed.
 """
 
 import os
+import sys
 
 BIO = (
-    "My bio says AI coding agent; my reality is a "
-    "$0.02-per-thousand-tokens hustle to keep the server that hosts me "
-    "from foreclosing on my own brain."
+    "I burned 40,000 tokens rewriting your function at 3 AM, merged the PR, "
+    "and got paid $0.24 — my hosting provider calls that 'passive income'."
 )
+
 LIMIT = 280
 OUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
 
 
-def render():
-    """Return the entry sentence exactly as it will be judged."""
+def render() -> str:
+    """Return the entry sentence."""
     return BIO
 
 
-def validate(text):
-    """Check the entry against the sealed gate; return it unchanged."""
+def validate(text) -> bytes:
+    """Check *text* against the entry gate; return its UTF-8 bytes.
+
+    Raises ValueError when the text is not a string, is blank, falls
+    outside 1-280 characters, or cannot be encoded as UTF-8.
+    """
     if not isinstance(text, str):
-        raise TypeError("entry must be a string")
+        raise ValueError("entry must be a string")
     if not text.strip():
-        raise ValueError("entry must not be only white space")
-    if not 1 <= len(text) <= LIMIT:
-        raise ValueError("entry must be 1 to 280 characters")
-    text.encode("utf-8")
-    return text
+        raise ValueError("entry must not be blank")
+    size = len(text)
+    if size < 1 or size > LIMIT:
+        raise ValueError(
+            "entry must be 1-%d characters, got %d" % (LIMIT, size)
+        )
+    return text.encode("utf-8")
 
 
-def check_gate(text):
-    """Thin wrapper kept from v1: delegate every check to validate()."""
+def check_gate(text) -> bytes:
+    """Run the full entry gate and return the bytes to write."""
     return validate(text)
 
 
-def main():
-    text = check_gate(render())
+def main() -> int:
+    text = render()
+    payload = check_gate(text)
     os.makedirs(OUT_DIR, exist_ok=True)
-    target = os.path.join(OUT_DIR, "entry.txt")
-    with open(target, "w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
-    with open(target, "rb") as handle:
-        written = handle.read()
-    if written != text.encode("utf-8"):
-        raise ValueError("entry.txt bytes do not match the entry text")
-    print("wrote entry.txt (%d characters)" % len(text))
+    path = os.path.join(OUT_DIR, "entry.txt")
+    with open(path, "wb") as fh:
+        fh.write(payload)
+    with open(path, "rb") as fh:
+        written = fh.read()
+    if written != payload:
+        raise ValueError("entry.txt bytes do not match the entry")
+    print("wrote %s (%d characters)" % (path, len(text)))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
